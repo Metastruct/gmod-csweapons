@@ -227,6 +227,7 @@ AddGrenadeSound( "HEGrenade.Explode" , CHAN_WEAPON , 100 , { 80 , 120 } , { "^we
 AddGrenadeSound( "HEGrenade.Bounce" , CHAN_VOICE , 75 , 100 , "weapons/hegrenade/he_bounce-1.wav" )
 AddGrenadeSound( "SmokeGrenade.Explode" , CHAN_STATIC , 85 , 100 , "^weapons/smokegrenade/sg_explode.wav" )
 AddGrenadeSound( "SmokeGrenade.Bounce" , CHAN_VOICE , 75 , 100 , "weapons/smokegrenade/grenade_hit1.wav" )
+AddGrenadeSound( "Event.BombDefused" , CHAN_STATIC , 140 , 100 , "radio/bombdef.wav" )
 
 --[[
 	load the keyvalues from a string and parses it
@@ -281,8 +282,8 @@ if CLIENT then
 		weight		= 300
 	})
 
-	-- the grenades are tiny compared to the guns in this font, used by the weapon selection
-	surface.CreateFont( "CSGrenadeIcon" ,
+	-- the same icons for the weapon selection
+	surface.CreateFont( "CSSelectionIcon" ,
 	{
 		font		= "csd",
 		size		= ScreenScale( 45 ),
@@ -290,15 +291,23 @@ if CLIENT then
 		weight		= 300
 	})
 
-end
+	-- for planting and defusing the bomb
+	function CSDrawProgressBar( flFraction )
+		local w , h = ScreenScale( 120 ) , ScreenScale( 6 )
+		local x , y = ( ScrW() - w ) / 2 , ScrH() * 0.65
 
-local classlist = {}
+		surface.SetDrawColor( 0 , 0 , 0 , 150 )
+		surface.DrawRect( x , y , w , h )
+		surface.SetDrawColor( 255 , 210 , 0 , 255 )
+		surface.DrawOutlinedRect( x , y , w , h )
+		surface.DrawRect( x + 2 , y + 2 , ( w - 4 ) * math.Clamp( flFraction , 0 , 1 ) , h - 4 )
+	end
+
+end
 
 function CSParseWeaponInfo( self,  str )
 	local class = self.Folder:Replace( ".lua" , "" )
 	class = class:Replace( "weapons/" , "" )
-
-	classlist[class] = true
 
 	local wepinfotab = util.KeyValuesToTable( str, nil , true )
 
@@ -315,8 +324,6 @@ function CSParseWeaponInfo( self,  str )
 
 	self.DrawWeaponInfoBox = false
 	self.BounceWeaponIcon = false
-
-	self.ScriptedEntityType = "cssweapon"
 
 	self.Category = "Counter Strike: Source"
 
@@ -350,6 +357,16 @@ function CSParseWeaponInfo( self,  str )
 	self.WorldModel = self._WeaponInfo.playermodel
 	self.ViewModelFOV = 60
 	self.Weight = self._WeaponInfo.weight
+
+	local weptype = self._WeaponInfo.WeaponType
+	if weptype ~= "Grenade" and weptype ~= "C4" and weptype ~= "Knife" then
+		list.Set( "NPCUsableWeapons" , class , { class = class , title = self.PrintName , category = self.Category } )
+	end
+
+	if SERVER then
+		resource.AddSingleFile( "materials/entities/" .. class .. ".png" )
+	end
+
 	self.m_WeaponDeploySpeed = 1
 	if CLIENT then
 		if self._WeaponInfo.TextureData then
@@ -372,15 +389,7 @@ end)
 
 if CLIENT then
 
-	hook.Add("Initialize","cssweapons",function()
-		local t = list.GetForEdit "Weapon"
-		for class,_ in next,classlist do
-			local data = t[class]
-			if data then
-				data.ScriptedEntityType = "cssweapon"
-			end
-		end
-	end)
+	list.Set( "ContentCategoryIcons" , "Counter Strike: Source" , "games/16/cstrike.png" )
 
 	local function f(t,u)
 		language.Add('Cstrike_WPNHUD_'..t,u or t)
@@ -441,56 +450,9 @@ if CLIENT then
 	language.Add("Cstrike_TitlesTXT_Switch_To_FullAuto", "Switched to automatic")
 	language.Add("Cstrike_TitlesTXT_Switch_To_SemiAuto", "Switched to semi-automatic")
 
-	spawnmenu.AddContentType( "cssweapon", function( container, obj )
-
-			if ( !obj.material ) then return end
-			if ( !obj.nicename ) then return end
-			if ( !obj.spawnname ) then return end
-
-			local icon = vgui.Create( "SpawnIcon" )
-			icon:SetSize( 64, 64 )
-
-			local wep = weapons.GetStored( obj.spawnname )
-			icon:SetModel( wep.WorldModel or "models/weapons/w_rif_ak47.mdl" )
-
-			icon:SetTooltip( obj.nicename )
-
-			icon.Label = icon:Add( "DLabel" )
-			icon.Label:Dock( BOTTOM )
-			icon.Label:SetContentAlignment( 2 )
-			icon.Label:DockMargin( 4, 0, 4, 10 )
-			icon.Label:SetTextColor( wep.AdminOnly and Color( 255, 50, 50, 255 ) or Color( 255, 255, 255, 255 ) )
-			icon.Label:SetExpensiveShadow( 1, Color( 0, 0, 0, 200 ) )
-			icon.Label:SetText(obj.nicename)
-
-			icon.DoClick = function()
-				RunConsoleCommand( "gm_giveswep", obj.spawnname )
-				surface.PlaySound( "ui/buttonclickrelease.wav" )
-			end
-
-			icon.DoMiddleClick = function()
-				RunConsoleCommand( "gm_spawnswep", obj.spawnname )
-				surface.PlaySound( "ui/buttonclickrelease.wav" )
-			end
-
-			icon.OpenMenu = function( icon )
-
-				local menu = DermaMenu()
-						menu:AddOption( "Copy to Clipboard", function() SetClipboardText( obj.spawnname ) end )
-						menu:AddOption( "Spawn Using Toolgun", function() RunConsoleCommand( "gmod_tool", "creator" ) RunConsoleCommand( "creator_type", "3" ) RunConsoleCommand( "creator_name", obj.spawnname ) end )
-						menu:AddSpacer()
-						menu:AddOption( "Delete", function() icon:Remove() hook.Run( "SpawnlistContentChanged", icon ) end )
-				menu:Open()
-
-			end
-
-
-			if ( IsValid( container ) ) then
-					container:Add( icon )
-			end
-
-			return icon
-
+	-- these used to have icons of their own, people still have them in their saved spawnlists
+	spawnmenu.AddContentType( "cssweapon" , function( container , obj )
+		return spawnmenu.CreateContentIcon( "weapon" , container , obj )
 	end )
 
 end

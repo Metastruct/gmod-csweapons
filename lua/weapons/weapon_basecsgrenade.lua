@@ -1,8 +1,6 @@
 AddCSLuaFile()
 DEFINE_BASECLASS( "weapon_csbase" )
 
-SWEP.IconFont = "CSGrenadeIcon"
-
 function SWEP:Initialize()
 	BaseClass.Initialize( self )
 	self:SetHoldType( "slam" )	-- see SWEP:TranslateActivity

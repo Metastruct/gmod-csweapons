@@ -1,7 +1,8 @@
 AddCSLuaFile()
-DEFINE_BASECLASS( "weapon_basecsgrenade" )
+DEFINE_BASECLASS( "weapon_csbase" )
 
 SWEP.ProjectileClass = "planted_c4"
+SWEP.IconCharacter = "I"
 
 CSParseWeaponInfo( SWEP , [[WeaponData
 {
@@ -101,25 +102,139 @@ CSParseWeaponInfo( SWEP , [[WeaponData
 	}
 }]] )
 
+-- the bomb itself is the only ammo there is
+SWEP.Primary.ClipSize = -1
+SWEP.Primary.Ammo = "none"
+SWEP.DrawAmmo = false
+
 SWEP.Spawnable = true
+SWEP.AdminOnly = true
 SWEP.Slot = 4
+
+SWEP.ArmTime = 3
 
 function SWEP:Initialize()
 	BaseClass.Initialize( self )
-	--self:SetHoldType( "ar2" )
+	self:SetHoldType( "slam" )
 	self:SetWeaponID( CS_WEAPON_C4 )
 end
 
-function SWEP:EmitGrenade( vecSrc , vecAngles , vecVel , angImpulse , pPlayer )
-	local pGrenade = ents.Create( self.ProjectileClass )
-	if not pGrenade then return end
-	
-	pGrenade:Spawn()
-	pGrenade:SetOwner( pPlayer )
-	pGrenade:SetPos( vecSrc )
-	pGrenade:SetAngles( vecAngles )
+function SWEP:SetupDataTables()
+	BaseClass.SetupDataTables( self )
 
-	
+	self:NetworkVar( "Bool" , 4 , "StartedArming" )
+	self:NetworkVar( "Float" , 5 , "ArmedTime" )
 end
 
-SWEP.AdminOnly = true
+function SWEP:Deploy()
+	self:SetStartedArming( false )
+
+	return BaseClass.Deploy( self )
+end
+
+function SWEP:Holster()
+	self:SetStartedArming( false )
+
+	return BaseClass.Holster( self )
+end
+
+-- there are no bombsites, any ground will do
+function SWEP:FindPlantSpot()
+	local pPlayer = self:GetOwner()
+	if not pPlayer:OnGround() then return end
+
+	local vecSrc = pPlayer:GetPos()
+	local tr = util.TraceLine {
+		start = vecSrc + Vector( 0 , 0 , 8 ),
+		endpos = vecSrc - Vector( 0 , 0 , 32 ),
+		mask = MASK_SOLID,
+		filter = pPlayer
+	}
+
+	if not tr.Hit or tr.StartSolid or tr.Entity:IsPlayer() or tr.Entity:IsNPC() then return end
+
+	return tr
+end
+
+function SWEP:PrimaryAttack()
+	if self:GetStartedArming() or self:GetNextPrimaryAttack() > CurTime() or not self:FindPlantSpot() then
+		return
+	end
+
+	self:SetStartedArming( true )
+	self:SetArmedTime( CurTime() + self.ArmTime )
+	self:SendWeaponAnim( ACT_VM_PRIMARYATTACK )
+	self:SetNextIdle( CurTime() + self.ArmTime )
+end
+
+function SWEP:SecondaryAttack()
+end
+
+function SWEP:Reload()
+end
+
+function SWEP:Think()
+	if not self:GetStartedArming() then
+		BaseClass.Think( self )
+		return
+	end
+
+	local tr = self:FindPlantSpot()
+
+	if not tr or not self:GetOwner():GetCurrentCommand():KeyDown( IN_ATTACK ) then
+		self:SetStartedArming( false )
+		self:SetNextPrimaryAttack( CurTime() + 1 )
+		self:SendWeaponAnim( ACT_VM_DRAW )
+		self:SetNextIdle( CurTime() + 1 )
+	elseif self:GetArmedTime() <= CurTime() and SERVER then
+		self:Plant( tr )
+	end
+end
+
+-- planting roots the player in place
+function SWEP:GetSpeedRatio()
+	return self:GetStartedArming() and 0.005 or BaseClass.GetSpeedRatio( self )
+end
+
+if SERVER then
+
+	function SWEP:Plant( tr )
+		local pPlayer = self:GetOwner()
+
+		self:SetStartedArming( false )
+
+		local pBomb = ents.Create( self.ProjectileClass )
+		if not IsValid( pBomb ) then return end
+
+		-- lay it flat on slopes, facing away from the player
+		local vecRight = Angle( 0 , pPlayer:EyeAngles().y , 0 ):Forward():Cross( tr.HitNormal )
+
+		pBomb:SetPos( tr.HitPos )
+		pBomb:SetAngles( tr.HitNormal:Cross( vecRight ):AngleEx( tr.HitNormal ) )
+		pBomb:SetThrower( pPlayer )
+		pBomb:Spawn()
+
+		-- stay on the props and elevators it's planted on
+		if IsValid( tr.Entity ) then
+			pBomb:AttachTo( tr.Entity )
+		end
+
+		pPlayer:EmitSound( "c4.plant" )	-- the beeps would cut it off on the bomb
+
+		pPlayer:StripWeapon( self:GetClass() )
+	end
+
+	function SWEP:OnDrop()
+		BaseClass.OnDrop( self )
+		self:SetStartedArming( false )
+	end
+
+else
+
+	function SWEP:DrawHUD()
+		if self:GetStartedArming() then
+			CSDrawProgressBar( 1 - ( self:GetArmedTime() - CurTime() ) / self.ArmTime )
+		end
+	end
+
+end

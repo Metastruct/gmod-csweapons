@@ -1,6 +1,8 @@
 AddCSLuaFile()
 DEFINE_BASECLASS( "weapon_csbasegun" )
 
+SWEP.IconCharacter = "B"
+
 CSParseWeaponInfo( SWEP , [[WeaponData
 {
 	"MaxPlayerSpeed" 		"240"

@@ -5,6 +5,8 @@ end
 
 DEFINE_BASECLASS "weapon_csbasegun"
 
+SWEP.IconCharacter = "A"
+
 CSParseWeaponInfo(SWEP, [[WeaponData
 {
 	"MaxPlayerSpeed"		"235"

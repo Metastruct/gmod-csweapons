@@ -20,7 +20,11 @@ Bases are completed.
 
 All weapons besides the glock are completed.
 
-Flashbang, HE grenade and smoke grenade are completed. The flash is capped to half a second on purpose. The C4 is only a skeleton.
+Flashbang, HE grenade and smoke grenade are completed. The flash is capped to half a second on purpose.
+
+C4 is completed: it can be planted on any ground, css_c4timer sets how long it takes to explode and holding use on it for 10 seconds defuses it.
+
+NPCs can use all of the guns, pick one from the NPC weapon override in the spawnmenu.
 
 Glock almost completed, only the burstfire needs to be the same as the original.
 

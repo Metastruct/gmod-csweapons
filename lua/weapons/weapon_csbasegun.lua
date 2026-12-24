@@ -115,8 +115,26 @@ function SWEP:GetFOVRatio()
 	return self:GetCurrentFOVRatio()
 end
 
+-- the ratio only changes once per tick, which makes the short zooms visibly step, so follow it every frame instead
+-- this can't use CurTime() because the zoom starts in predicted time, which is ahead of the time we're drawing at
+function SWEP:GetSmoothFOVRatio()
+	local target = self:GetTargetFOVRatio()
+	local time = self:GetTargetFOVTime()
+	local distance = math.abs( target - self:GetStoredFOVRatio() )
+
+	if not self.SmoothFOVRatio or time <= 0 or distance <= 0 then
+		self.SmoothFOVRatio = target
+	elseif self.SmoothFOVFrame ~= FrameNumber() then
+		self.SmoothFOVRatio = math.Approach( self.SmoothFOVRatio , target , distance / time * RealFrameTime() )
+	end
+
+	self.SmoothFOVFrame = FrameNumber()
+
+	return self.SmoothFOVRatio
+end
+
 function SWEP:TranslateFOV( fov )
-	return fov * self:GetFOVRatio()
+	return fov * ( CLIENT and self:GetSmoothFOVRatio() or self:GetFOVRatio() )
 end
 
 function SWEP:Think()
@@ -556,6 +574,61 @@ function SWEP:PenetrateBullet(dir, vecStart, flDistance, iPenetration, iDamage,
 end
 
 function SWEP:UpdateWorldModel()
+end
+
+if SERVER then
+
+	-- our guns come without ammo
+	function SWEP:Equip( pOwner )
+		if pOwner:IsNPC() then
+			self:SetClip1( self:GetMaxClip1() )
+		end
+	end
+
+	function SWEP:GetNPCBurstSettings()
+		local info = self:GetWeaponInfo()
+
+		if tobool( tonumber( info.FullAuto ) ) and info.Bullets == 1 then
+			return 3 , 6 , info.CycleTime
+		end
+
+		return 1 , 1 , math.max( info.CycleTime , 0.25 )
+	end
+
+	function SWEP:GetNPCRestTimes()
+		return math.max( self:GetWeaponInfo().CycleTime , 0.4 ) , math.max( self:GetWeaponInfo().CycleTime * 1.5 , 1 )
+	end
+
+	-- we do the spread ourselves
+	function SWEP:GetNPCBulletSpread()
+		return 1
+	end
+
+	-- PrimaryAttack is all about viewmodels, recoil and prediction, which the NPCs don't have
+	function SWEP:NPCShoot_Primary( vecSrc , vecDir )
+		if self:GetNextPrimaryAttack() > CurTime() or self:Clip1() <= 0 then return end
+
+		local info = self:GetWeaponInfo()
+		local bSniper = self:GetWeaponType() == CS_WEAPONTYPE_SNIPER_RIFLE
+		local spread = bSniper and info.SpreadAlt and info.SpreadAlt + info.InaccuracyStandAlt or info.Spread + info.InaccuracyStand
+
+		self:SetClip1( self:Clip1() - 1 )
+		self:SetNextPrimaryAttack( CurTime() + info.CycleTime )
+		self:WeaponSound( "single_shot" )
+
+		local ang = vecDir:Angle()
+
+		for _ = 1 , info.Bullets do
+			local r = math.Rand( 0 , 2 * math.pi )
+			local dir = vecDir + math.sin( r ) * math.Rand( 0 , 0.5 ) * spread * ang:Right() + math.cos( r ) * math.Rand( 0 , 1 ) * spread * ang:Up()
+			dir:Normalize()
+
+			self:PenetrateBullet( dir , vecSrc , info.Range , info.Penetration , info.Damage , info.RangeModifier , self:GetPenetrationFromBullet() )
+		end
+
+		self:DoFireEffects()
+	end
+
 end
 
 if CLIENT then
