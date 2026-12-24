@@ -26,6 +26,8 @@ C4 is completed: it can be planted on any ground, css_c4timer sets how long it t
 
 NPCs can use all of the guns, pick one from the NPC weapon override in the spawnmenu.
 
+cl_cs_righthand 0 puts the viewmodels in the left hand.
+
 Glock almost completed, only the burstfire needs to be the same as the original.
 
 =====================================================

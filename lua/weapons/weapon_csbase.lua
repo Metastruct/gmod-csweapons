@@ -42,6 +42,31 @@ function SWEP:Initialize()
 	self:SetFullReload( true )
 
 	self:SetWeaponType( self.WeaponTypeToString[self:GetWeaponInfo().WeaponType] )
+
+	if CLIENT then
+		self:UpdateHandedness()
+	end
+end
+
+if CLIENT then
+
+	local cl_righthand = CreateConVar( "cl_cs_righthand" , "1" , FCVAR_ARCHIVE , "Hold the CS:S weapons in the right hand, 0 for the left one" )
+
+	function SWEP:UpdateHandedness()
+		-- the C4 can't be flipped
+		if tonumber( self:GetWeaponInfo().AllowFlipping ) == 0 then return end
+
+		self.ViewModelFlip = self.ViewModelFlipRight == cl_righthand:GetBool()
+	end
+
+	cvars.AddChangeCallback( "cl_cs_righthand" , function()
+		for _ , wep in ipairs( ents.GetAll() ) do
+			if wep.CSSWeapon and wep.UpdateHandedness then
+				wep:UpdateHandedness()
+			end
+		end
+	end , "CSS - Handedness" )
+
 end
 
 SWEP.WeaponTypeToString = {

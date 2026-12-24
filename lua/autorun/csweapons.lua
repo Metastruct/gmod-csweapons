@@ -277,7 +277,7 @@ if CLIENT then
 	surface.CreateFont( CS_KILLICON_FONT ,
 	{
 		font		= "csd",
-		size		= ScreenScale( 20 ),
+		size		= ScreenScale( 14 ),
 		antialias	= true,
 		weight		= 300
 	})
@@ -354,6 +354,9 @@ function CSParseWeaponInfo( self,  str )
 		self.ViewModelFlip = self._WeaponInfo.BuiltRightHanded == 0
 	end
 
+	-- what it takes to have it on the right, see SWEP:UpdateHandedness
+	self.ViewModelFlipRight = self.ViewModelFlip or false
+
 	self.WorldModel = self._WeaponInfo.playermodel
 	self.ViewModelFOV = 60
 	self.Weight = self._WeaponInfo.weight
@@ -363,18 +366,25 @@ function CSParseWeaponInfo( self,  str )
 		list.Set( "NPCUsableWeapons" , class , { class = class , title = self.PrintName , category = self.Category } )
 	end
 
-	if SERVER then
-		resource.AddSingleFile( "materials/entities/" .. class .. ".png" )
-	end
-
 	self.m_WeaponDeploySpeed = 1
 	if CLIENT then
 		if self._WeaponInfo.TextureData then
 			-- the weapon character is for another font, it only matches ours in lowercase for some of the weapons
-			killicon.AddFont( class , CS_KILLICON_FONT , self.IconCharacter or self._WeaponInfo.TextureData.weapon.character:lower() , Color( 255, 80, 0, 255 ) )
-			if self.ProjectileClass then
-				killicon.AddAlias( self.ProjectileClass, class )
+			local character = self.IconCharacter or self._WeaponInfo.TextureData.weapon.character:lower()
+			local projectile = self.ProjectileClass
+
+			local function AddKillIcon()
+				-- the characters only take up the top of their line, without the scale they'd end up above the names
+				killicon.AddFont( class , CS_KILLICON_FONT , character , Color( 255, 80, 0, 255 ) , 0.4 )
+				if projectile then
+					killicon.AddAlias( projectile , class )
+				end
 			end
+
+			AddKillIcon()
+
+			-- other addons with CS:S weapons like to use our class names for their icons
+			hook.Add( "Initialize" , "CSS - Killicon " .. class , AddKillIcon )
 		end
 	end
 end
