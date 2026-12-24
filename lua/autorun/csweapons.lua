@@ -305,6 +305,20 @@ if CLIENT then
 
 end
 
+-- how much spare ammo the guns come with, as much as you can carry in CS:S
+local spareammo = {
+	[CS_50AE] = CS_MAX_50AE,
+	[CS_762MM] = CS_MAX_762MM,
+	[CS_556MM] = CS_MAX_556MM,
+	[CS_556MM_BOX] = CS_MAX_556M_BOX,
+	[CS_338MAG] = CS_MAX_338MAG,
+	[CS_9MM] = CS_MAX_9MM,
+	[CS_BUCKSHOT] = CS_MAX_BUCKSHOT,
+	[CS_45ACP] = CS_MAX_45ACP,
+	[CS_357SIG] = CS_MAX_356SIG,
+	[CS_57MM] = CS_MAX_57MM,
+}
+
 function CSParseWeaponInfo( self,  str )
 	local class = self.Folder:Replace( ".lua" , "" )
 	class = class:Replace( "weapons/" , "" )
@@ -336,8 +350,12 @@ function CSParseWeaponInfo( self,  str )
 	self.Primary.Automatic = tobool( tonumber( self._WeaponInfo.FullAuto ) )
 	self.Primary.ClipSize = self._WeaponInfo.clip_size
 	self.Primary.Ammo = self._WeaponInfo.primary_ammo
-	-- grenades without ammo get stripped as soon as they're deployed
-	self.Primary.DefaultClip = self._WeaponInfo.WeaponType == "Grenade" and self._WeaponInfo.default_clip or 0
+	if spareammo[self.Primary.Ammo] then
+		self.Primary.DefaultClip = self.Primary.ClipSize + spareammo[self.Primary.Ammo]
+	else
+		-- grenades without ammo get stripped as soon as they're deployed
+		self.Primary.DefaultClip = self._WeaponInfo.WeaponType == "Grenade" and self._WeaponInfo.default_clip or 0
+	end
 
 	self.Secondary.Automatic = false
 	self.Secondary.ClipSize = -1
