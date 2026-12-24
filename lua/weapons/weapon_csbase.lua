@@ -410,6 +410,9 @@ else
 
 	function SWEP:DoDrawCrosshair( x , y )
 
+		-- the owner can be gone for a frame after dropping or stripping the gun
+		if not self:GetOwner():IsValid() then return true end
+
 		local iDistance = self:GetWeaponInfo().CrosshairMinDistance -- The minimum distance the crosshair can achieve...
 
 		local iDeltaDistance = self:GetWeaponInfo().CrosshairDeltaDistance -- Distance at which the crosshair shrinks at each step
