@@ -141,8 +141,6 @@ if SERVER then
 
 		local vecSrc = self:WorldSpaceCenter()
 
-		self:EmitSound( "c4.explode" )
-
 		net.Start( "CSS_C4Explode" )
 			net.WriteVector( self:GetPos() )
 		net.SendPAS( vecSrc )
@@ -264,7 +262,12 @@ else
 		effect:SetOrigin( vecSrc + Vector( 0 , 0 , 8 ) )
 		effect:SetScale( 50 )
 		effect:SetMagnitude( 200 )
+		effect:SetFlags( 4 )	-- no sound, we'd get the explosion of hl2 instead of the debris CS:S has here
 		util.Effect( "Explosion" , effect )
+
+		-- c4.explode, the bomb is already gone so it can't play it
+		EmitSound( ")weapons/c4/c4_explode1.wav" , vecSrc , 0 , CHAN_STATIC , 1 , 140 )
+		EmitSound( "weapons/debris" .. math.random( 2 ) .. ".wav" , vecSrc , 0 , CHAN_STATIC , 1 , 85 , 0 , math.random( 80 , 110 ) )
 
 		strParticle = strParticle or LoadParticle()
 		local particle = CreateParticleSystemNoEntity( strParticle , vecSrc )
