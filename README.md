@@ -20,7 +20,7 @@ Bases are completed.
 
 All weapons besides the glock are completed.
 
-Flashbang is completed.
+Flashbang, HE grenade and smoke grenade are completed. The flash is capped to half a second on purpose. The C4 is only a skeleton.
 
 Glock almost completed, only the burstfire needs to be the same as the original.
 

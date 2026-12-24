@@ -2,6 +2,8 @@ AddCSLuaFile()
 
 DEFINE_BASECLASS( "ent_basecsgrenade" )
 
+ENT.PrintName = "Flashbang"
+
 function ENT:Initialize()
 	if SERVER then
 		self:SetModel( "models/weapons/w_eq_flashbang_thrown.mdl" )
@@ -11,13 +13,13 @@ end
 
 function ENT:Detonate()
 	self:RadiusFlash( self:GetPos() , self , self:GetThrower() , 4 , DMG_BLAST )
-	self:EmitSound( "Flashbang.Explode" )
+	self:EmitSound( "CSS_Flashbang.Explode" )
 	self:Remove()
 end
 
 
 function ENT:BounceSound()
-	self:EmitSound( "Flashbang.Bounce" )
+	self:EmitSound( "CSS_Flashbang.Bounce" )
 end
 
 local function PercentageOfFlashForEntity( pEntity , flashPos , pevInflictor )
@@ -56,8 +58,10 @@ local function PercentageOfFlashForEntity( pEntity , flashPos , pevInflictor )
 	
 		if i == 1 then
 			pos = flashPos + vecUp * 50
-		else
+		elseif i == 2 then
 			pos = flashPos + vecRight * 75 + vecUp * 10
+		else
+			pos = flashPos - vecRight * 75 + vecUp * 10
 		end
 		
 		tr = util.TraceLine {
@@ -141,7 +145,7 @@ function ENT:RadiusFlash( pos , inflictor , attacker , flDamage , damagetype )
 					fadeTime = flAdjustedDamage * 2.5
 					fadeHold = flAdjustedDamage * 1.25
 				elseif flDot >= -0.5 then
-					fadeHold = flAdjustedDamage * 1.75
+					fadeTime = flAdjustedDamage * 1.75
 					fadeHold = flAdjustedDamage * 0.8
 				else
 					fadeTime = flAdjustedDamage * 1

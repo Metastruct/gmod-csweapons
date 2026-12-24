@@ -1,14 +1,41 @@
 AddCSLuaFile()
 DEFINE_BASECLASS( "weapon_csbase" )
 
+SWEP.IconFont = "CSGrenadeIcon"
+
 function SWEP:Initialize()
 	BaseClass.Initialize( self )
-	--Jvs TODO: set the normal holdtype to slam, then when the user holds the firebutton down switch to grenade
-	--			and when he's done redrawing, set back to slam
-	self:SetHoldType( "grenade" )
+	self:SetHoldType( "slam" )	-- see SWEP:TranslateActivity
 	self:SetRedraw( false )
 	self:SetPinPulled( false )
 	self:SetThrowTime( 0 )
+end
+
+-- hold the grenade normally, only raise it from pulling the pin until the throw is finished
+-- this is called for everyone's weapons on every client, unlike the prediction hooks
+function SWEP:TranslateActivity( act )
+	local bRaised = self:GetPinPulled() or self:GetThrowTime() > 0 or self:GetRedraw()
+	local holdtype = bRaised and "grenade" or "slam"
+
+	if self.CurrentHoldType ~= holdtype then
+		self.CurrentHoldType = holdtype
+		self:SetHoldType( holdtype )
+	end
+
+	return BaseClass.TranslateActivity( self , act )
+end
+
+-- the weapon's own SequenceDuration is 0 on the client while predicting, ask the viewmodel instead
+function SWEP:PlayGrenadeAnim( act )
+	self:SendWeaponAnim( act )
+
+	local vm = self:GetOwner():GetViewModel()
+	local seq = IsValid( vm ) and vm:SelectWeightedSequence( act ) or -1
+	local duration = seq >= 0 and vm:SequenceDuration( seq ) or self:SequenceDuration()
+
+	self:SetNextIdle( CurTime() + duration )
+	self:SetNextPrimaryAttack( CurTime() + duration )
+	self:SetNextSecondaryAttack( CurTime() + duration )
 end
 
 function SWEP:SetupDataTables()
@@ -34,7 +61,10 @@ function SWEP:Deploy()
 		end
 	end
 
-	return BaseClass.Deploy( self )
+	BaseClass.Deploy( self )
+	self:PlayGrenadeAnim( ACT_VM_DRAW )
+
+	return true
 end
 
 function SWEP:Holster()
@@ -63,12 +93,8 @@ function SWEP:PrimaryAttack()
 		return
 	end
 	
-	self:SendWeaponAnim( ACT_VM_PULLPIN )
+	self:PlayGrenadeAnim( ACT_VM_PULLPIN )
 	self:SetPinPulled( true )
-	
-	self:SetNextIdle( CurTime() + self:SequenceDuration() )
-	
-	self:SetNextPrimaryAttack( CurTime() + self:SequenceDuration() )
 end
 
 function SWEP:SecondaryAttack()
@@ -88,11 +114,7 @@ end
 
 function SWEP:Reload()
 	if self:GetRedraw() and self:GetNextPrimaryAttack() <= CurTime() and self:GetNextSecondaryAttack() <= CurTime() then
-		self:SendWeaponAnim( ACT_VM_DRAW )
-		
-		self:SetNextPrimaryAttack( CurTime() + self:SequenceDuration() )
-		self:SetNextIdle( CurTime() + self:SequenceDuration() )
-		self:SetNextSecondaryAttack( CurTime() + self:SequenceDuration() )
+		self:PlayGrenadeAnim( ACT_VM_DRAW )
 		self:SetRedraw( false )
 	end
 end
@@ -104,14 +126,14 @@ function SWEP:Think()
 		self:GetOwner():DoAttackEvent()
 		self:SetThrowTime( CurTime() + 0.1 )
 		self:SetPinPulled( false )
-		self:SendWeaponAnim( ACT_VM_THROW )
-		self:SetNextPrimaryAttack( CurTime() + self:SequenceDuration() )
-		self:SetNextIdle( CurTime() + self:SequenceDuration() )
-		self:SetNextSecondaryAttack( CurTime() + self:SequenceDuration() )
+		self:PlayGrenadeAnim( ACT_VM_THROW )
 	elseif self:GetThrowTime() > 0 and self:GetThrowTime() < CurTime() then
 		self:GetOwner():RemoveAmmo( 1 , self:GetPrimaryAmmoType() )
 		self:ThrowGrenade()
 	elseif self:GetRedraw() then
+		-- let the throw animation finish
+		if self:GetNextIdle() > CurTime() then return end
+
 		if self:GetOwner():GetAmmoCount( self:GetPrimaryAmmoType() ) <= 0 then
 			if SERVER then
 				self:GetOwner():StripWeapon( self.ClassName )
@@ -134,14 +156,34 @@ function SWEP:Idle()
 	end
 end
 
+-- EmitSound isn't suppressed for the player predicting it, they'd hear both their own and the server's
+function SWEP:EmitThrowSound()
+	local pPlayer = self:GetOwner()
+
+	if CLIENT then
+		-- we run this again for every prediction until the server confirms the throw
+		if IsFirstTimePredicted() then
+			pPlayer:EmitSound( "Weapon_Grenade.Throw" )
+		end
+		return
+	end
+
+	local filter = RecipientFilter()
+	filter:AddPAS( pPlayer:GetShootPos() )
+	if not game.SinglePlayer() then
+		filter:RemovePlayer( pPlayer )
+	end
+	pPlayer:EmitSound( "Weapon_Grenade.Throw" , 75 , 100 , 1 , CHAN_AUTO , 0 , 1 , filter )
+end
+
 function SWEP:ThrowGrenade()
 	self:SetRedraw( true )
 	self:SetThrowTime( 0 )
 	
-	self:GetOwner():EmitSound( "Weapon_Grenade.Throw" )
+	self:EmitThrowSound()
 	
 	if SERVER then
-		local angThrow = self:GetOwner():EyeAngles()
+		local angThrow = self:GetOwner():EyeAngles() + self:GetOwner():GetViewPunchAngles()
 	
 		--Jvs: what the fuck is this, their version of angle normalize?
 		
@@ -180,5 +222,22 @@ function SWEP:ThrowGrenade()
 end
 
 function SWEP:EmitGrenade( vecSrc , vecAngles , vecVel , angImpulse , pPlayer )
+	local pGrenade = ents.Create( self.ProjectileClass )
+	if not IsValid( pGrenade ) then return end
 
+	pGrenade:SetPos( vecSrc )
+	pGrenade:SetAngles( vecAngles )
+	pGrenade:SetOwner( pPlayer )
+	pGrenade:SetThrower( pPlayer )
+	pGrenade:Spawn()
+
+	pGrenade:SetLocalVelocity( vecVel )
+	pGrenade:SetInitialVelocity( vecVel )
+	-- the impulse is around the x , y and z axes, which are roll, pitch and yaw
+	pGrenade:SetLocalAngularVelocity( Angle( angImpulse.y , angImpulse.z , angImpulse.x ) )
+
+	pGrenade:SetDamage( 100 )
+	pGrenade:SetDetonateTimerLength( 1.5 )
+
+	return pGrenade
 end

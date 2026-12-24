@@ -2,6 +2,7 @@ AddCSLuaFile()
 DEFINE_BASECLASS( "weapon_basecsgrenade" )
 
 SWEP.ProjectileClass = "ent_flashbang"
+SWEP.IconCharacter = "P"
 
 CSParseWeaponInfo( SWEP , [[WeaponData
 {
@@ -112,25 +113,5 @@ function SWEP:Initialize()
 	--self:SetHoldType( "ar2" )
 	self:SetWeaponID( CS_WEAPON_FLASHBANG )
 end
-
-function SWEP:EmitGrenade( vecSrc , vecAngles , vecVel , angImpulse , pPlayer )
-	local pGrenade = ents.Create( self.ProjectileClass )
-	if not pGrenade then return end
-
-	pGrenade:Spawn()
-	pGrenade:SetOwner( pPlayer )
-	pGrenade:SetPos( vecSrc )
-	pGrenade:SetAngles( vecAngles )
-	pGrenade:SetVelocity( vecVel )
-	pGrenade:SetInitialVelocity( vecVel )
-
-
-	pGrenade:SetThrower( pPlayer )
-	pGrenade:SetDamage( 100 )
-	pGrenade:SetDetonateTimerLength( 1.5 )
-	pGrenade:SetLocalAngularVelocity( angImpulse:Angle() + pGrenade:GetLocalAngularVelocity() )
-
-end
-
 
 SWEP.AdminOnly = true

@@ -198,7 +198,7 @@ game.AddAmmoType {
 }
 
 game.AddAmmoType {
-	name = CS_FLASHBANG,
+	name = CS_SMOKEGRENADE,
 	dmgtype = DMG_BLAST,
 	tracer = TRACER_NONE,
 	plydmg = 0,
@@ -207,6 +207,26 @@ game.AddAmmoType {
 	minsplash = 0,
 	maxsplash = 0
 }
+
+-- The CS:S grenade sounds under our own names, other addons ( and garry's mod itself ) replace the original ones.
+-- Values are from the CS:S scripts/game_sounds_weapons.txt
+local function AddGrenadeSound( name , channel , level , pitch , snd )
+	sound.Add {
+		name = "CSS_" .. name,
+		channel = channel,
+		volume = 1,
+		level = level,
+		pitch = pitch,
+		sound = snd
+	}
+end
+
+AddGrenadeSound( "Flashbang.Explode" , CHAN_VOICE , 85 , { 70 , 130 } , { "^weapons/flashbang/flashbang_explode1.wav" , "^weapons/flashbang/flashbang_explode2.wav" } )
+AddGrenadeSound( "Flashbang.Bounce" , CHAN_VOICE , 75 , 100 , "weapons/flashbang/grenade_hit1.wav" )
+AddGrenadeSound( "HEGrenade.Explode" , CHAN_WEAPON , 100 , { 80 , 120 } , { "^weapons/hegrenade/explode3.wav" , "^weapons/hegrenade/explode4.wav" , "^weapons/hegrenade/explode5.wav" } )
+AddGrenadeSound( "HEGrenade.Bounce" , CHAN_VOICE , 75 , 100 , "weapons/hegrenade/he_bounce-1.wav" )
+AddGrenadeSound( "SmokeGrenade.Explode" , CHAN_STATIC , 85 , 100 , "^weapons/smokegrenade/sg_explode.wav" )
+AddGrenadeSound( "SmokeGrenade.Bounce" , CHAN_VOICE , 75 , 100 , "weapons/smokegrenade/grenade_hit1.wav" )
 
 --[[
 	load the keyvalues from a string and parses it
@@ -261,6 +281,15 @@ if CLIENT then
 		weight		= 300
 	})
 
+	-- the grenades are tiny compared to the guns in this font, used by the weapon selection
+	surface.CreateFont( "CSGrenadeIcon" ,
+	{
+		font		= "csd",
+		size		= ScreenScale( 45 ),
+		antialias	= true,
+		weight		= 300
+	})
+
 end
 
 local classlist = {}
@@ -300,7 +329,8 @@ function CSParseWeaponInfo( self,  str )
 	self.Primary.Automatic = tobool( tonumber( self._WeaponInfo.FullAuto ) )
 	self.Primary.ClipSize = self._WeaponInfo.clip_size
 	self.Primary.Ammo = self._WeaponInfo.primary_ammo
-	self.Primary.DefaultClip = 0
+	-- grenades without ammo get stripped as soon as they're deployed
+	self.Primary.DefaultClip = self._WeaponInfo.WeaponType == "Grenade" and self._WeaponInfo.default_clip or 0
 
 	self.Secondary.Automatic = false
 	self.Secondary.ClipSize = -1
@@ -323,7 +353,8 @@ function CSParseWeaponInfo( self,  str )
 	self.m_WeaponDeploySpeed = 1
 	if CLIENT then
 		if self._WeaponInfo.TextureData then
-			killicon.AddFont( class , CS_KILLICON_FONT , self._WeaponInfo.TextureData.weapon.character:lower() , Color( 255, 80, 0, 255 ) )
+			-- the weapon character is for another font, it only matches ours in lowercase for some of the weapons
+			killicon.AddFont( class , CS_KILLICON_FONT , self.IconCharacter or self._WeaponInfo.TextureData.weapon.character:lower() , Color( 255, 80, 0, 255 ) )
 			if self.ProjectileClass then
 				killicon.AddAlias( self.ProjectileClass, class )
 			end
@@ -401,6 +432,10 @@ if CLIENT then
 	do
 		language.Add("BULLET_PLAYER_"..str..'_ammo',trans)
 	end
+
+	language.Add( CS_HEGRENADE .. "_ammo" , "HE Grenades" )
+	language.Add( CS_FLASHBANG .. "_ammo" , "Flashbangs" )
+	language.Add( CS_SMOKEGRENADE .. "_ammo" , "Smoke Grenades" )
 
 	language.Add("Cstrike_TitlesTXT_Switch_To_BurstFire", "Switched to burst-fire mode")
 	language.Add("Cstrike_TitlesTXT_Switch_To_FullAuto", "Switched to automatic")
