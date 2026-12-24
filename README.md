@@ -28,6 +28,8 @@ NPCs can use all of the guns, pick one from the NPC weapon override in the spawn
 
 cl_cs_righthand 0 puts the viewmodels in the left hand.
 
+The settings are in the spawnmenu, under Utilities > CS:S.
+
 Glock almost completed, only the burstfire needs to be the same as the original.
 
 =====================================================

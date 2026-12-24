@@ -466,3 +466,105 @@ if CLIENT then
 	end )
 
 end
+
+if SERVER then
+
+	-- clients can't change the server's convars by themselves
+	concommand.Add( "css_set_c4timer" , function( ply , _ , args )
+		if IsValid( ply ) and not ply:IsAdmin() then return end
+
+		local time = tonumber( args[1] )
+		if not time then return end
+
+		RunConsoleCommand( "css_c4timer" , tostring( math.Clamp( math.Round( time ) , 10 , 90 ) ) )
+	end , nil , "Set how many seconds a planted C4 takes to explode, admins only" )
+
+else
+
+	local defaults = {
+		cl_cs_righthand = "1",
+		cl_cs_dynamiccrosshair = "1",
+		cl_cs_scalecrosshair = "1",
+		cl_cs_crosshairscale = "0",
+		cl_cs_crosshaircolor = "0",
+		cl_cs_crosshairusealpha = "0",
+		cl_cs_crosshairalpha = "200",
+	}
+
+	local function PlayerSettings( panel )
+		panel:ToolPresets( "cssweapons" , defaults )
+
+		panel:CheckBox( "Hold weapons in the right hand" , "cl_cs_righthand" )
+
+		local color = panel:ComboBox( "Crosshair color" , "cl_cs_crosshaircolor" )
+		color:SetSortItems( false )
+		for i , name in ipairs { "Green" , "Red" , "Blue" , "Yellow" , "Cyan" } do
+			color:AddChoice( name , i - 1 )
+		end
+
+		panel:CheckBox( "Crosshair reacts to moving, jumping and crouching" , "cl_cs_dynamiccrosshair" )
+		panel:CheckBox( "Scale the crosshair with the resolution" , "cl_cs_scalecrosshair" )
+
+		-- it's the screen height the crosshair is made for
+		local size = panel:ComboBox( "Crosshair size" , "cl_cs_crosshairscale" )
+		size:SetSortItems( false )
+		size:AddChoice( "Automatic" , 0 )
+		size:AddChoice( "Small" , 1200 )
+		size:AddChoice( "Medium" , 768 )
+		size:AddChoice( "Large" , 600 )
+		panel:ControlHelp( "Only used when scaling with the resolution" )
+
+		panel:CheckBox( "Custom crosshair opacity" , "cl_cs_crosshairusealpha" )
+		panel:NumSlider( "Opacity" , "cl_cs_crosshairalpha" , 0 , 255 , 0 )
+	end
+
+	local function ServerSettings( panel )
+		panel:Help( "Only admins can change these." )
+
+		local css_c4timer = GetConVar( "css_c4timer" )
+		if not css_c4timer then return end
+
+		local slider = panel:NumSlider( "C4 timer (seconds)" , nil , 10 , 90 , 0 )
+		local sendtime , synctime
+
+		function slider:OnValueChanged()
+			if self.Syncing then return end
+
+			-- wait until they're done dragging, everyone gets told about the change
+			sendtime = RealTime() + 0.5
+		end
+
+		function slider:Think()
+			self:SetEnabled( LocalPlayer():IsAdmin() )
+
+			if self:IsEditing() then return end
+
+			if sendtime then
+				if RealTime() < sendtime then return end
+
+				RunConsoleCommand( "css_set_c4timer" , tostring( math.Round( self:GetValue() ) ) )
+				sendtime = nil
+				-- give the server some time to tell us about it
+				synctime = RealTime() + 2
+			end
+
+			if synctime and RealTime() < synctime then return end
+
+			if math.Round( self:GetValue() ) ~= css_c4timer:GetInt() then
+				self.Syncing = true
+				self:SetValue( css_c4timer:GetInt() )
+				self.Syncing = false
+			end
+		end
+	end
+
+	hook.Add( "AddToolMenuCategories" , "CSS - Settings" , function()
+		spawnmenu.AddToolCategory( "Utilities" , "CSS" , "CS:S" )
+	end )
+
+	hook.Add( "PopulateToolMenu" , "CSS - Settings" , function()
+		spawnmenu.AddToolMenuOption( "Utilities" , "CSS" , "css_settings" , "Weapon settings" , "" , "" , PlayerSettings )
+		spawnmenu.AddToolMenuOption( "Utilities" , "CSS" , "css_server_settings" , "Server settings" , "" , "" , ServerSettings )
+	end )
+
+end
