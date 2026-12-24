@@ -509,7 +509,7 @@ else
 		cl_cs_crosshairalpha = "200",
 	}
 
-	local function PlayerSettings( panel )
+	local function ClientSettings( panel )
 		panel:ToolPresets( "cssweapons" , defaults )
 
 		panel:CheckBox( "Hold weapons in the right hand" , "cl_cs_righthand" )
@@ -534,6 +534,13 @@ else
 
 		panel:CheckBox( "Custom crosshair opacity" , "cl_cs_crosshairusealpha" )
 		panel:NumSlider( "Opacity" , "cl_cs_crosshairalpha" , 0 , 255 , 0 )
+
+		local reset = panel:Button( "Reset to default" )
+		function reset:DoClick()
+			for name , value in pairs( defaults ) do
+				RunConsoleCommand( name , value )
+			end
+		end
 	end
 
 	local function ServerSettings( panel )
@@ -574,14 +581,23 @@ else
 				self.Syncing = false
 			end
 		end
+
+		local reset = panel:Button( "Reset to default" )
+		function reset:DoClick()
+			slider:SetValue( tonumber( css_c4timer:GetDefault() ) )
+		end
+
+		function reset:Think()
+			self:SetEnabled( LocalPlayer():IsAdmin() )
+		end
 	end
 
 	hook.Add( "AddToolMenuCategories" , "CSS - Settings" , function()
-		spawnmenu.AddToolCategory( "Utilities" , "CSS" , "CS:S" )
+		spawnmenu.AddToolCategory( "Utilities" , "CSS" , "CS:S Weapons" )
 	end )
 
 	hook.Add( "PopulateToolMenu" , "CSS - Settings" , function()
-		spawnmenu.AddToolMenuOption( "Utilities" , "CSS" , "css_settings" , "Weapon settings" , "" , "" , PlayerSettings )
+		spawnmenu.AddToolMenuOption( "Utilities" , "CSS" , "css_settings" , "Client settings" , "" , "" , ClientSettings )
 		spawnmenu.AddToolMenuOption( "Utilities" , "CSS" , "css_server_settings" , "Server settings" , "" , "" , ServerSettings )
 	end )
 
