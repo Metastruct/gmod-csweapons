@@ -106,7 +106,7 @@ CSParseWeaponInfo( SWEP , [[WeaponData
 }]] )
 
 SWEP.Spawnable = true
-SWEP.Slot = 3
+SWEP.Slot = 4
 SWEP.SlotPos = 0
 
 function SWEP:Initialize()

@@ -103,7 +103,7 @@ CSParseWeaponInfo( SWEP , [[WeaponData
 }]])
 
 SWEP.Spawnable = true
-SWEP.Slot = 2
+SWEP.Slot = 0
 SWEP.SlotPos = 0
 
 SWEP.HeadHullMins = Vector( -16, -16, -18 )
