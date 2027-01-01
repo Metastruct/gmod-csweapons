@@ -147,7 +147,6 @@ end
 
 function SWEP:Deploy()
 
-	self:SetAccuracy( 0.92 )
 	self:SetDoneSwitchingSilencer( 0 )
 	return BaseClass.Deploy( self )
 end
@@ -191,14 +190,6 @@ function SWEP:GunFire( spread , mode )
 
 	--Jvs: technically this should be > 1, but since this is increased in basegunfire, we have to do it this way
 	if self:GetShotsFired() > 0 then return end
-
-	self:SetAccuracy( self:GetAccuracy() - 0.275 * ( 0.3 - CurTime() - self:GetLastFire() ) )
-
-	if self:GetAccuracy() > 0.92 then
-		self:SetAccuracy( 0.92 )
-	elseif self:GetAccuracy() < 0.6 then
-		self:SetAccuracy( 0.6 )
-	end
 
 	self:SetNextIdle( CurTime() + 2 )
 

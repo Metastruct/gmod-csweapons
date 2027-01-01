@@ -92,7 +92,7 @@ end
 function SWEP:SetupDataTables()
 	self:NetworkVar( "Float" , 0 , "NextPrimaryAttack" )
 	self:NetworkVar( "Float" , 1 , "NextSecondaryAttack" )
-	self:NetworkVar( "Float" , 2 , "Accuracy" )
+	self:NetworkVar( "Float" , 2 , "AccuracyPenalty" )	-- how inaccurate the gun currently is, see weapon_csbasegun
 	self:NetworkVar( "Float" , 3 , "NextIdle" )
 	self:NetworkVar( "Float" , 4 , "NextDecreaseShotsFired" )
 
@@ -364,7 +364,7 @@ function SWEP:KickBack( up_base, lateral_base, up_modifier, lateral_modifier, up
 		I don't know if the guy that made this was a genius or..
 	]]
 
-	if math.floor( util.SharedRandom( "KickBack" , 0 , direction_change ) ) == 0 then
+	if math.floor( util.SharedRandom( "KickBack" , 0 , direction_change + 1 ) ) == 0 then
 		self:SetDirection( 1 - self:GetDirection() )
 	end
 

@@ -136,13 +136,7 @@ function SWEP:GunFire( spread )
 		return
 	end
 
-	if self:GetOwner():GetAbsVelocity():Length2D() > 5 then
-		self:KickBack( 0.45, 0.3, 0.2, 0.0275, 4, 2.25, 7 )
-	elseif not self:GetOwner():OnGround() then
-		self:KickBack( 0.9, 0.45, 0.35, 0.04, 5.25, 3.5, 4 )
-	elseif self:GetOwner():Crouching() then
-		self:KickBack( 0.275, 0.2, 0.125, 0.02, 3, 1, 9 )
-	else
-		self:KickBack( 0.3, 0.225, 0.125, 0.02, 3.25, 1.25, 8 )
-	end
+	local angle = self:GetOwner():GetViewPunchAngles()
+	angle.p = angle.p - 2
+	self:GetOwner():SetViewPunchAngles( angle )
 end

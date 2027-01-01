@@ -152,8 +152,6 @@ function SWEP:GunFire( spread, mode )
 
     if mode then
         cycleTime = 0.55
-    else
-        spread = spread + 0.01
     end
 
 	if not self:BaseGunFire( spread, cycleTime, mode ) then
@@ -161,13 +159,13 @@ function SWEP:GunFire( spread, mode )
 	end
 
 	if self:GetOwner():GetAbsVelocity():Length2D() > 5 then
-		self:KickBack( 0.45, 0.3, 0.2, 0.0275, 4, 2.25, 7 )
+		self:KickBack( 1, 0.45, 0.275, 0.05, 4, 2.5, 7 )
 	elseif not self:GetOwner():OnGround() then
-		self:KickBack( 0.9, 0.45, 0.35, 0.04, 5.25, 3.5, 4 )
+		self:KickBack( 1.25, 0.45, 0.22, 0.18, 5.5, 4, 5 )
 	elseif self:GetOwner():Crouching() then
-		self:KickBack( 0.275, 0.2, 0.125, 0.02, 3, 1, 9 )
+		self:KickBack( 0.575, 0.325, 0.2, 0.011, 3.25, 2, 8 )
 	else
-		self:KickBack( 0.3, 0.225, 0.125, 0.02, 3.25, 1.25, 8 )
+		self:KickBack( 0.625, 0.375, 0.25, 0.0125, 3.5, 2.25, 8 )
 	end
 end
 

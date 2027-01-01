@@ -143,12 +143,12 @@ function SWEP:GunFire( spread )
 	end
 
 	if self:GetOwner():GetAbsVelocity():Length2D() > 5 then
-		self:KickBack( 0.45, 0.3, 0.2, 0.0275, 4, 2.25, 7 )
+		self:KickBack( 1, 0.45, 0.28, 0.045, 3.75, 3, 7 )
 	elseif not self:GetOwner():OnGround() then
-		self:KickBack( 0.9, 0.45, 0.35, 0.04, 5.25, 3.5, 4 )
+		self:KickBack( 1.2, 0.5, 0.23, 0.15, 5.5, 3.5, 6 )
 	elseif self:GetOwner():Crouching() then
-		self:KickBack( 0.275, 0.2, 0.125, 0.02, 3, 1, 9 )
+		self:KickBack( 0.6, 0.3, 0.2, 0.0125, 3.25, 2, 7 )
 	else
-		self:KickBack( 0.3, 0.225, 0.125, 0.02, 3.25, 1.25, 8 )
+		self:KickBack( 0.65, 0.35, 0.25, 0.015, 3.5, 2.25, 7 )
 	end
 end

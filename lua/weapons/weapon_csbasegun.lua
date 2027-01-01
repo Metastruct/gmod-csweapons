@@ -45,7 +45,7 @@ end
 function SWEP:Deploy()
 	self:SetDelayFire( false )
 	self:SetZoomFullyActiveTime( -1 )
-	self:SetAccuracy( 0.2 )
+	self:SetAccuracyPenalty( 0 )
 	self:SetBurstFireEnabled( false )
 	self:SetBurstFires( self:GetMaxBurstFires() )
 	self:SetCurrentFOVRatio(1)
@@ -139,6 +139,8 @@ end
 
 function SWEP:Think()
 
+	self:UpdateAccuracyPenalty()
+
 	self:FOVThink()
 
 	self:UpdateWorldModel()
@@ -226,23 +228,6 @@ function SWEP:BaseGunFire( spread , cycletime , primarymode )
 	self:SetDelayFire( true )
 	self:SetShotsFired( self:GetShotsFired() + 1 )
 
-	-- These modifications feed back into flSpread eventually.
-	if pCSInfo.AccuracyDivisor ~= -1 then
-		local iShotsFired = self:GetShotsFired()
-
-		if pCSInfo.AccuracyQuadratic then
-			iShotsFired = iShotsFired * iShotsFired
-		else
-			iShotsFired = iShotsFired * iShotsFired * iShotsFired
-		end
-
-		self:SetAccuracy(( iShotsFired / pCSInfo.AccuracyDivisor) + pCSInfo.AccuracyOffset )
-
-		if self:GetAccuracy() > pCSInfo.MaxInaccuracy then
-			self:SetAccuracy( pCSInfo.MaxInaccuracy )
-		end
-	end
-
 	-- Out of ammo?
 	if self:Clip1() <= 0 then
 		self:PlayEmptySound()
@@ -273,6 +258,10 @@ function SWEP:BaseGunFire( spread , cycletime , primarymode )
 	end
 
 	self:SetLastFire( CurTime() )
+
+	-- makes the next shots less accurate, UpdateAccuracyPenalty takes it back down
+	self:AddAccuracyPenalty( self:GetModeInfo( "InaccuracyFire" , "InaccuracyFireAlt" ) )
+
 	return true
 end
 
@@ -318,15 +307,19 @@ function SWEP:FireCSSBullet( ang , primarymode , spread )
 
 	self:WeaponSound( soundType )
 
-	for iBullet = 1 , pCSInfo.Bullets do
-		local r = util.SharedRandom( "Spread" , 0, 2 * math.pi )
+	-- all of the pellets share the inaccuracy, each of them gets its own spread on top of it
+	local flSpread = self:GetModeInfo( "Spread" , "SpreadAlt" )
+	local flAngle = util.SharedRandom( "Inaccuracy" , 0 , 2 * math.pi )
+	local flRadius = util.SharedRandom( "InaccuracyRadius" , 0 , math.max( 0 , spread - flSpread ) )
+	local x0 , y0 = flRadius * math.cos( flAngle ) , flRadius * math.sin( flAngle )
 
-		local x = math.sin( r ) * util.SharedRandom( "SpreadX"..iBullet , 0 , 0.5 )
-		local y = math.cos( r ) * util.SharedRandom( "SpreadY"..iBullet , 0 , 1 )
+	for iBullet = 1 , pCSInfo.Bullets do
+		local r = util.SharedRandom( "Spread" .. iBullet , 0 , 2 * math.pi )
+		local radius = util.SharedRandom( "SpreadRadius" .. iBullet , 0 , flSpread )
 
 		local dir = ang:Forward() +
-			x * spread * ang:Right() +
-			y * spread * ang:Up()
+			( x0 + radius * math.cos( r ) ) * ang:Right() +
+			( y0 + radius * math.sin( r ) ) * ang:Up()
 
 		dir:Normalize()
 
@@ -339,50 +332,122 @@ function SWEP:FireCSSBullet( ang , primarymode , spread )
 	end
 end
 
-function SWEP:BuildSpread()
+-- zoomed in, silenced and burst fire have their own values, if the gun has any
+function SWEP:GetModeInfo( key , altkey )
 	local pCSInfo = self:GetWeaponInfo()
+
+	if self:IsScoped() or self:GetBurstFireEnabled() or self:IsSilenced() then
+		return pCSInfo[altkey] or pCSInfo[key] or 0
+	end
+
+	return pCSInfo[key] or 0
+end
+
+function SWEP:AddAccuracyPenalty( flPenalty )
+	self:SetAccuracyPenalty( self:GetAccuracyPenalty() + flPenalty )
+end
+
+--[[
+	The accuracy model CS:S got after the Orange Box: firing, jumping and landing add to the penalty and
+	it recovers towards what the stance allows. Runs every tick while the gun is out.
+]]
+function SWEP:UpdateAccuracyPenalty()
 	local pPlayer = self:GetOwner()
-	if not pPlayer:IsValid() then return end
-	local spread
-	if (not self:IsScoped() and not self:GetBurstFireEnabled() and not self:IsSilenced()) then
-		spread = pCSInfo.Spread +  (
-			pPlayer:Crouching() and pCSInfo.InaccuracyCrouch or
-			pCSInfo.InaccuracyStand
-		)
-		if (pPlayer:GetMoveType() == MOVETYPE_LADDER) then
-			spread = spread + pCSInfo.InaccuracyLadder
-		end
-		if (pPlayer:GetAbsVelocity():Length2D() > 5) then
-			spread = spread + pCSInfo.InaccuracyMove
-		end
-		if (pPlayer:IsOnFire()) then
-			spread = spread + pCSInfo.InaccuracyFire
-		end
-		if (not pPlayer:IsOnGround()) then
-			spread = spread + pCSInfo.InaccuracyJump
+	if not pPlayer:IsValid() or not pPlayer:IsPlayer() then return end
+
+	local pCSInfo = self:GetWeaponInfo()
+	local bLadder = pPlayer:GetMoveType() == MOVETYPE_LADDER
+	local bCrouching = pPlayer:Crouching()
+	local flTarget
+
+	if bLadder then
+		flTarget = self:GetModeInfo( "InaccuracyStand" , "InaccuracyStandAlt" ) + self:GetModeInfo( "InaccuracyLadder" , "InaccuracyLadderAlt" )
+	elseif bCrouching then
+		flTarget = self:GetModeInfo( "InaccuracyCrouch" , "InaccuracyCrouchAlt" )
+	else
+		flTarget = self:GetModeInfo( "InaccuracyStand" , "InaccuracyStandAlt" )
+	end
+
+	if self:InReload() then
+		flTarget = flTarget + ( pCSInfo.InaccuracyReload or 0 )
+	end
+
+	local flExtra = self:GetAccuracyPenalty() - flTarget
+
+	-- close enough, don't network it again
+	if math.abs( flExtra ) < 0.00001 then return end
+
+	if flExtra > 0 then
+		-- how long it takes to lose 90% of it
+		local flRecovery
+
+		if bLadder then
+			flRecovery = pCSInfo.RecoveryTimeStand
+		elseif not pPlayer:OnGround() then
+			flRecovery = ( pCSInfo.RecoveryTimeCrouch or 1 ) * 3
+		elseif bCrouching then
+			flRecovery = pCSInfo.RecoveryTimeCrouch
+		else
+			flRecovery = pCSInfo.RecoveryTimeStand
 		end
 
-	else
-		spread = pCSInfo.SpreadAlt +  (
-			pPlayer:Crouching() and pCSInfo.InaccuracyCrouchAlt or
-			not pPlayer:IsOnGround() and pCSInfo.InaccuracyJumpAlt or
-			pCSInfo.InaccuracyStandAlt
-		)
-		if (pPlayer:GetMoveType() == MOVETYPE_LADDER) then
-			spread = spread + pCSInfo.InaccuracyLadderAlt
-		end
-		if (pPlayer:GetAbsVelocity():Length2D() > 5) then
-			spread = spread + pCSInfo.InaccuracyMoveAlt
-		end
-		if (pPlayer:IsOnFire()) then
-			spread = spread + pCSInfo.InaccuracyFireAlt
-		end
-		if (not pPlayer:IsOnGround()) then
-			spread = spread + pCSInfo.InaccuracyJumpAlt
-		end
+		flTarget = flTarget + flExtra * 0.1 ^ ( engine.TickInterval() / ( flRecovery or 1 ) )
 	end
-	return spread * (1 - self:GetAccuracy())
+
+	self:SetAccuracyPenalty( flTarget )
 end
+
+-- the inaccuracy and the spread together, FireCSSBullet takes them apart again
+function SWEP:BuildSpread()
+	local pPlayer = self:GetOwner()
+	if not pPlayer:IsValid() then return end
+
+	-- moving slower than when crouched doesn't matter, and it's at its worst a bit below the full speed
+	local flMaxSpeed = self:GetWeaponInfo().MaxPlayerSpeed
+	local flMoving = math.Clamp( ( pPlayer:GetAbsVelocity():Length2D() / flMaxSpeed - 0.34 ) / ( 0.95 - 0.34 ) , 0 , 1 )
+
+	return self:GetAccuracyPenalty() +
+		flMoving * self:GetModeInfo( "InaccuracyMove" , "InaccuracyMoveAlt" ) +
+		self:GetModeInfo( "Spread" , "SpreadAlt" )
+end
+
+-- how fast a jump is in CS:S, the jump and landing values are for that
+local JUMP_VELOCITY = math.sqrt( 2 * 800 * 57 )
+
+local function GetCSSGun( ply )
+	local weapon = ply:GetActiveWeapon()
+
+	if weapon:IsValid() and weapon.CSSWeapon and weapon.AddAccuracyPenalty then
+		return weapon
+	end
+end
+
+hook.Add( "SetupMove" , "CSS - View Punch" , function( ply , mv )
+	local weapon = GetCSSGun( ply )
+	if not weapon then return end
+
+	if mv:KeyPressed( IN_JUMP ) and ply:OnGround() and ply:GetMoveType() == MOVETYPE_WALK then
+		weapon:AddAccuracyPenalty( weapon:GetModeInfo( "InaccuracyJump" , "InaccuracyJumpAlt" ) * ply:GetJumpPower() / JUMP_VELOCITY )
+	end
+
+	-- hl2 pulls the view back like a spring, CS:S does it at a steady rate. The spring does nothing
+	-- in this tick's movement when it starts without any velocity, so this can replace it.
+	local punch = ply:GetViewPunchAngles()
+	local len = math.sqrt( punch.p * punch.p + punch.y * punch.y + punch.r * punch.r )
+	if len == 0 then return end
+
+	punch:Mul( math.max( 0 , len - ( 10 + len * 0.5 ) * engine.TickInterval() ) / len )
+	ply:SetViewPunchAngles( punch )
+	ply:SetViewPunchVelocity( angle_zero )
+end )
+
+hook.Add( "OnPlayerHitGround" , "CSS - Landing" , function( ply , bInWater , bOnFloater , flSpeed )
+	local weapon = GetCSSGun( ply )
+
+	if weapon and not bInWater then
+		weapon:AddAccuracyPenalty( weapon:GetModeInfo( "InaccuracyLand" , "InaccuracyLandAlt" ) * flSpeed / JUMP_VELOCITY )
+	end
+end )
 
 function SWEP:GetPenetrationFromBullet()
 	local iBulletType = self.Primary.Ammo

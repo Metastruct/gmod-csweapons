@@ -154,15 +154,15 @@ function SWEP:GunFire( spread )
 		return
 	end
 
-	if self:GetOwner():GetAbsVelocity():Length2D() > 5 then
-		self:KickBack( 0.45, 0.3, 0.2, 0.0275, 4, 2.25, 7 )
-	elseif not self:GetOwner():OnGround() then
-		self:KickBack( 0.9, 0.45, 0.35, 0.04, 5.25, 3.5, 4 )
-	elseif self:GetOwner():Crouching() then
-		self:KickBack( 0.275, 0.2, 0.125, 0.02, 3, 1, 9 )
+	local pPlayer = self:GetOwner()
+	local angle = pPlayer:GetViewPunchAngles()
+	-- Update punch angles.
+	if pPlayer:OnGround() then
+		angle.p = angle.p - math.floor( util.SharedRandom( "XM1014PunchAngleGround" , 3 , 6 ) )
 	else
-		self:KickBack( 0.3, 0.225, 0.125, 0.02, 3.25, 1.25, 8 )
+		angle.p = angle.p - math.floor( util.SharedRandom( "XM1014PunchAngleAir" , 7 , 11 ) )
 	end
+	pPlayer:SetViewPunchAngles( angle )
 end
 
 function SWEP:Reload()
@@ -209,6 +209,8 @@ end
 function SWEP:Think()
 	local pPlayer = self.Owner
 	if not IsValid( pPlayer ) then return end
+
+	self:UpdateAccuracyPenalty()
 
 	if self:GetNextIdle() < CurTime() then
 		if self:Clip1() == 0 and self:GetSpecialReload() == 0 and pPlayer:GetAmmoCount( self.Primary.Ammo ) ~= 0 then

@@ -212,10 +212,6 @@ function SWEP:GunFire( spread )
 
 	end
 
-	if (not self:IsScoped()) then
-		spread = spread + .08
-	end
-
 	if not self:BaseGunFire( spread, self:GetWeaponInfo().CycleTime, true ) then
 		return
 	end

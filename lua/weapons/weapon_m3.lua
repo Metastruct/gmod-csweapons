@@ -153,10 +153,10 @@ function SWEP:PrimaryAttack()
 
 	local angle = pPlayer:GetViewPunchAngles()
 	-- Update punch angles.
-	if not pPlayer:OnGround() then
-		angle.x = angle.x - util.SharedRandom( "M3PunchAngleGround" , 4, 6 )
+	if pPlayer:OnGround() then
+		angle.p = angle.p - math.floor( util.SharedRandom( "M3PunchAngleGround" , 4 , 7 ) )
 	else
-		angle.x = angle.x - util.SharedRandom( "M3PunchAngle" , 8, 11 )
+		angle.p = angle.p - math.floor( util.SharedRandom( "M3PunchAngleAir" , 8 , 12 ) )
 	end
 	pPlayer:SetViewPunchAngles( angle )
 
@@ -207,6 +207,8 @@ end
 function SWEP:Think()
 	local pPlayer = self.Owner
 	if not IsValid( pPlayer ) then return end
+
+	self:UpdateAccuracyPenalty()
 
 	if self:GetNextIdle() < CurTime() then
 		if self:Clip1() == 0 and self:GetSpecialReload() == 0 and pPlayer:GetAmmoCount( self.Primary.Ammo ) ~= 0 then

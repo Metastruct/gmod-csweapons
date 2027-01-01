@@ -124,13 +124,6 @@ function SWEP:Initialize()
 	self:SetWeaponID( CS_WEAPON_DEAGLE )
 end
 
-function SWEP:Deploy()
-
-	self:SetAccuracy( 0.9 )
-
-	return BaseClass.Deploy( self )
-end
-
 function SWEP:PrimaryAttack()
 	if self:GetNextPrimaryAttack() > CurTime() then return end
 
@@ -147,14 +140,6 @@ function SWEP:TranslateViewModelActivity( act )
 end
 
 function SWEP:GunFire( spread , mode )
-
-	self:SetAccuracy( self:GetAccuracy() - 0.35 * ( 0.4 - CurTime() - self:GetLastFire() ) )
-
-	if self:GetAccuracy() > 0.9 then
-		self:SetAccuracy( 0.9 )
-	elseif self:GetAccuracy() < 0.55 then
-		self:SetAccuracy( 0.55 )
-	end
 
 	if not self:BaseGunFire( spread, self:GetWeaponInfo().CycleTime, mode  ) then
 		return

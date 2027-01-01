@@ -212,15 +212,12 @@ function SWEP:GunFire( spread )
 
 	end
 
-	if (not self:IsScoped()) then
-		spread = spread + .08
-	end
-
 	if not self:BaseGunFire( spread, self:GetWeaponInfo().CycleTime, true ) then
 		return
 	end
 
 	local a = self:GetOwner():GetViewPunchAngles( )
-	a.p = a.p - 2
+	a.p = a.p * 0.75 - util.SharedRandom( "G3SG1PunchAngleX" , 0.75 , 1.75 )
+	a.y = a.y + util.SharedRandom( "G3SG1PunchAngleY" , -0.75 , 0.75 )
 	self:GetOwner():SetViewPunchAngles( a )
 end
