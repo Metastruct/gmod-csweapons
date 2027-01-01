@@ -161,6 +161,11 @@ function SWEP:PrimaryAttack()
 		return
 	end
 
+	if hook.Run( "CSSCanPlantC4" , self:GetOwner() , self ) == false then
+		self:SetNextPrimaryAttack( CurTime() + 1 )
+		return
+	end
+
 	self:SetStartedArming( true )
 	self:SetArmedTime( CurTime() + self.ArmTime )
 	self:SendWeaponAnim( ACT_VM_PRIMARYATTACK )
